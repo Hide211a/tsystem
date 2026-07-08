@@ -1,0 +1,120 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  DIRECTOR
+  MENTOR
+}
+
+model User {
+  id             String         @id @default(cuid())
+  username       String         @unique
+  password       String
+  name           String
+  role           Role
+  competitionId  String?
+  competition    Competition?   @relation(fields: [competitionId], references: [id])
+  createdAt      DateTime       @default(now())
+  scores         Score[]
+  penalties      Penalty[]
+  summaryScores  SummaryScore[]
+}
+
+model Team {
+  id             String         @id @default(cuid())
+  name           String         @unique
+  color          String
+  colorHex       String
+  order          Int
+  scores         Score[]
+  penalties      Penalty[]
+  summaryScores  SummaryScore[]
+  rotationTeams  RotationTeam[]
+}
+
+model Competition {
+  id        String        @id @default(cuid())
+  name      String        @unique
+  order     Int
+  scores    Score[]
+  mentors   User[]
+  rotations DayRotation[]
+}
+
+model Score {
+  id            String      @id @default(cuid())
+  teamId        String
+  competitionId String
+  day           Int
+  points        Int
+  evaluatorName String
+  createdById   String
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+  team          Team        @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  competition   Competition @relation(fields: [competitionId], references: [id], onDelete: Cascade)
+  createdBy     User        @relation(fields: [createdById], references: [id])
+
+  @@unique([teamId, competitionId, day])
+}
+
+model SummaryScore {
+  id            String   @id @default(cuid())
+  teamId        String
+  day           Int
+  points        Int
+  evaluatorName String
+  createdById   String
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  team          Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  createdBy     User     @relation(fields: [createdById], references: [id])
+
+  @@unique([teamId, day])
+}
+
+model Penalty {
+  id          String   @id @default(cuid())
+  teamId      String
+  points      Int
+  reason      String?
+  createdById String
+  createdAt   DateTime @default(now())
+  team        Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  createdBy   User     @relation(fields: [createdById], references: [id])
+}
+
+model ScheduleItem {
+  id          String  @id @default(cuid())
+  day         Int
+  time        String
+  title       String
+  description String?
+  order       Int
+}
+
+model DayRotation {
+  id            String         @id @default(cuid())
+  day           Int
+  slot          Int
+  competitionId String
+  competition   Competition    @relation(fields: [competitionId], references: [id], onDelete: Cascade)
+  teams         RotationTeam[]
+
+  @@unique([day, slot])
+}
+
+model RotationTeam {
+  rotationId String
+  teamId     String
+  rotation   DayRotation @relation(fields: [rotationId], references: [id], onDelete: Cascade)
+  team       Team        @relation(fields: [teamId], references: [id], onDelete: Cascade)
+
+  @@id([rotationId, teamId])
+}
